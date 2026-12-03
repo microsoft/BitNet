@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "bitnet-cpp",
-      "source": "./",
+      "source": "./plugins/bitnet-cpp",
       "description": "Build, convert, and run Microsoft bitnet.cpp 1-bit LLM inference on CPU and GPU.",
       "version": "1.0.0",
       "category": "development",

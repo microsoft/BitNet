@@ -40,7 +40,7 @@
     ],
     "websiteURL": "https://github.com/microsoft/BitNet",
     "supportURL": "https://github.com/microsoft/BitNet/issues",
-    "logo": "./.codex-plugin/assets/logo.png",
-    "composerIcon": "./.codex-plugin/assets/logo.png"
+    "logo": "./assets/logo.png",
+    "composerIcon": "./assets/logo.png"
   }
 }

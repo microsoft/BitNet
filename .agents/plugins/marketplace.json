@@ -1,5 +1,12 @@
 {
   "name": "bitnet",
+  "owner": {
+    "name": "Microsoft",
+    "url": "https://github.com/microsoft/BitNet"
+  },
+  "metadata": {
+    "description": "Agent skills marketplace for microsoft/BitNet (bitnet.cpp) — CPU, GPU, and embedding workflows."
+  },
   "interface": {
     "displayName": "BitNet"
   },
@@ -8,8 +15,9 @@
       "name": "bitnet-cpp",
       "source": {
         "source": "local",
-        "path": "./"
+        "path": "./plugins/bitnet-cpp"
       },
+      "description": "Build, convert, and run Microsoft bitnet.cpp 1-bit LLM inference on CPU and GPU.",
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"

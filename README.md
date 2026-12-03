@@ -390,7 +390,7 @@ python ./utils/convert-helper-bitnet.py ./models/bitnet-b1.58-2B-4T-bf16
 
 ## Agent skills marketplace
 
-This repo ships an agent-agnostic skills marketplace for bitnet.cpp (setup, CPU/GPU inference, embeddings). Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json).
+This repo ships an agent-agnostic skills marketplace for bitnet.cpp (setup, CPU/GPU inference, embeddings). Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). The plugin lives under [`plugins/bitnet-cpp`](plugins/bitnet-cpp).
 
 ```sh
 # Any agent that reads .agents/plugins/marketplace.json:
@@ -405,7 +405,7 @@ claude plugin marketplace add microsoft/BitNet
 claude plugin install bitnet-cpp@bitnet
 ```
 
-Skills live under [`skills/`](skills/) (`bitnet-cpp`, `bitnet-gpu`, `bitnet-embeddings`). You can also copy a `SKILL.md` into your agent's skills directory.
+Skills live under [`plugins/bitnet-cpp/skills/`](plugins/bitnet-cpp/skills/) (`bitnet-cpp`, `bitnet-gpu`, `bitnet-embeddings`). You can also copy a `SKILL.md` into your agent's skills directory.
 
 ## Acknowledgements
 
