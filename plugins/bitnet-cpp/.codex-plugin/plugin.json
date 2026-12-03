@@ -1,0 +1,46 @@
+{
+  "name": "bitnet-cpp",
+  "version": "1.0.0",
+  "description": "Build, convert, and run Microsoft bitnet.cpp 1-bit LLM inference on CPU and GPU.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/microsoft/BitNet"
+  },
+  "homepage": "https://github.com/microsoft/BitNet",
+  "repository": "https://github.com/microsoft/BitNet",
+  "license": "MIT",
+  "keywords": [
+    "bitnet",
+    "bitnet.cpp",
+    "1-bit",
+    "llm",
+    "inference",
+    "gguf",
+    "cpu",
+    "gpu",
+    "embeddings",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "bitnet.cpp",
+    "shortDescription": "1-bit LLM inference with bitnet.cpp",
+    "longDescription": "Agent skills for microsoft/BitNet (bitnet.cpp), the official inference framework for 1-bit LLMs such as BitNet b1.58. Guides setup with setup_env.py (codegen, CMake/clang build, HF download, GGUF conversion), CPU chat and server inference via run_inference.py / run_inference_server.py, end-to-end benchmarks, safetensors conversion, GPU W2A8 kernels under gpu/, and BitNet embedding I2_S GGUF conversion. Commands are grounded in this repository's scripts and docs.",
+    "developerName": "Microsoft",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Build and run bitnet.cpp on CPU",
+      "Serve local 1-bit LLM inference",
+      "Convert and run BitNet GPU and embedding models"
+    ],
+    "defaultPrompt": [
+      "Set up bitnet.cpp for BitNet-b1.58-2B-4T and run a short chat prompt.",
+      "Start the local inference server with an i2_s GGUF model.",
+      "Convert a BitNet embedding model to I2_S GGUF."
+    ],
+    "websiteURL": "https://github.com/microsoft/BitNet",
+    "supportURL": "https://github.com/microsoft/BitNet/issues",
+    "logo": "./assets/logo.png",
+    "composerIcon": "./assets/logo.png"
+  }
+}

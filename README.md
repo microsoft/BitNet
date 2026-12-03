@@ -388,6 +388,25 @@ huggingface-cli download microsoft/bitnet-b1.58-2B-4T-bf16 --local-dir ./models/
 python ./utils/convert-helper-bitnet.py ./models/bitnet-b1.58-2B-4T-bf16
 ```
 
+## Agent skills marketplace
+
+This repo ships an agent-agnostic skills marketplace for bitnet.cpp (setup, CPU/GPU inference, embeddings). Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). The plugin lives under [`plugins/bitnet-cpp`](plugins/bitnet-cpp).
+
+```sh
+# Any agent that reads .agents/plugins/marketplace.json:
+# add this repo as a marketplace, then install bitnet-cpp@bitnet
+
+# Codex
+codex plugin marketplace add microsoft/BitNet
+codex plugin add bitnet-cpp@bitnet
+
+# Claude Code
+claude plugin marketplace add microsoft/BitNet
+claude plugin install bitnet-cpp@bitnet
+```
+
+Skills live under [`plugins/bitnet-cpp/skills/`](plugins/bitnet-cpp/skills/) (`bitnet-cpp`, `bitnet-gpu`, `bitnet-embeddings`). You can also copy a `SKILL.md` into your agent's skills directory.
+
 ## Acknowledgements
 
 This project is based on the [llama.cpp](https://github.com/ggerganov/llama.cpp) framework. We would like to thank all the authors for their contributions to the open-source community. Also, bitnet.cpp's kernels are built on top of the Lookup Table methodologies pioneered in [T-MAC](https://github.com/microsoft/T-MAC/). For inference of general low-bit LLMs beyond ternary models, we recommend using T-MAC.
