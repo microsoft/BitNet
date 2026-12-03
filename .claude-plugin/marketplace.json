@@ -1,0 +1,26 @@
+{
+  "name": "bitnet",
+  "description": "Agent skills marketplace for microsoft/BitNet (bitnet.cpp)",
+  "owner": {
+    "name": "Microsoft",
+    "url": "https://github.com/microsoft/BitNet"
+  },
+  "plugins": [
+    {
+      "name": "bitnet-cpp",
+      "source": "./",
+      "description": "Build, convert, and run Microsoft bitnet.cpp 1-bit LLM inference on CPU and GPU.",
+      "version": "1.0.0",
+      "category": "development",
+      "keywords": [
+        "bitnet",
+        "bitnet.cpp",
+        "1-bit",
+        "llm",
+        "inference",
+        "gguf",
+        "agent-skills"
+      ]
+    }
+  ]
+}

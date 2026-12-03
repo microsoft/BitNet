@@ -1,0 +1,24 @@
+{
+  "name": "bitnet-cpp",
+  "version": "1.0.0",
+  "description": "Build, convert, and run Microsoft bitnet.cpp 1-bit LLM inference on CPU and GPU.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/microsoft/BitNet"
+  },
+  "homepage": "https://github.com/microsoft/BitNet",
+  "repository": "https://github.com/microsoft/BitNet",
+  "license": "MIT",
+  "keywords": [
+    "bitnet",
+    "bitnet.cpp",
+    "1-bit",
+    "llm",
+    "inference",
+    "gguf",
+    "cpu",
+    "gpu",
+    "embeddings",
+    "agent-skills"
+  ]
+}
