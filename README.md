@@ -397,7 +397,7 @@ This project is based on the [llama.cpp](https://github.com/ggerganov/llama.cpp)
 #### Q1: The build dies with errors building llama.cpp due to issues with std::chrono in log.cpp?
 
 **A:**
-This is an issue introduced in recent version of llama.cpp. Please refer to this [commit](https://github.com/tinglou/llama.cpp/commit/4e3db1e3d78cc1bcd22bcb3af54bd2a4628dd323) in the [discussion](https://github.com/abetlen/llama-cpp-python/issues/1942) to fix this issue.
+This is an issue introduced in recent version of llama.cpp. Please refer to this commit in the [discussion](https://github.com/abetlen/llama-cpp-python/issues/1942) to fix this issue.
 
 #### Q2: How to build with clang in conda environment on windows?
 
