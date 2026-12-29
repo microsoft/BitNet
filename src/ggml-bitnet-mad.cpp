@@ -10,6 +10,10 @@
 
 #if defined(__AVX__) || defined(__AVX2__) || defined(__AVX512F__) || defined(__SSSE3__)
 #define QK_I2_S 128
+// Each _mm256_maddubs_epi16(w, y) lane for ternary w in {0, 1, 2} and y in [-128, 127]
+// lies in [-512, +508]. Accumulating 4 ops per QK_I2_S block across 16 blocks (64 ops)
+// stays within [-32768, +32512] = [INT16_MIN, INT16_MAX - 255] before widening to int32_t.
+#define QK_I2_S_AVX2_ACC16_BLOCKS 16
 #elif defined(__ARM_NEON)
 #define QK_I2_S 64
 #endif
@@ -201,9 +205,9 @@ void ggml_vec_dot_i2_i8_s_1x1(int n, float * s, size_t bs, const void * vx, size
     const int8_t  *    y = (int8_t *)vy;
 
     const int nb = n / QK_I2_S;
-    const int group32_num = nb / 32;
-    const int la_num = nb % 32;
-    const int groupla_num = nb % 32 != 0 ? 1 : 0;
+    const int group16_num = nb / QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int la_num = nb % QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int groupla_num = la_num != 0 ? 1 : 0;
     
     __m256i mask = _mm256_set1_epi8(0x03);
     __m256i one16 = _mm256_set1_epi16(1);
@@ -215,12 +219,12 @@ void ggml_vec_dot_i2_i8_s_1x1(int n, float * s, size_t bs, const void * vx, size
         // 计算当前行的x指针偏移
         const uint8_t * x_row = x + row * bx / 4;
         
-        for (int i = 0; i < group32_num; i++) {
-            const uint8_t *px = x_row + i * 1024;     // 32 * 32
-            const int8_t  *py = y + i * 4096;         // 32 * 128
-            __m256i accu32 = _mm256_setzero_si256();
+        for (int i = 0; i < group16_num; i++) {
+            const uint8_t *px = x_row + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
+            const int8_t  *py = y + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
+            __m256i accu16 = _mm256_setzero_si256();
             
-            for (int j = 0; j < 32; j++) {
+            for (int j = 0; j < QK_I2_S_AVX2_ACC16_BLOCKS; j++) {
                 // 128 index
                 __m256i xq8_3 = _mm256_loadu_si256((const __m256i*)(px));
                 __m256i xq8_2 = _mm256_srli_epi16(xq8_3, 2);
@@ -244,19 +248,19 @@ void ggml_vec_dot_i2_i8_s_1x1(int n, float * s, size_t bs, const void * vx, size
                 xq8_2 = _mm256_maddubs_epi16(xq8_2, yq8_2);
                 xq8_3 = _mm256_maddubs_epi16(xq8_3, yq8_3);
 
-                accu32 = _mm256_add_epi16(accu32, _mm256_add_epi16(xq8_0, xq8_1));
-                accu32 = _mm256_add_epi16(accu32, _mm256_add_epi16(xq8_2, xq8_3));
+                accu16 = _mm256_add_epi16(accu16, _mm256_add_epi16(xq8_0, xq8_1));
+                accu16 = _mm256_add_epi16(accu16, _mm256_add_epi16(xq8_2, xq8_3));
 
                 px += 32;
                 py += 128;
             }
-            accu = _mm256_add_epi32(_mm256_madd_epi16(accu32, one16), accu);
+            accu = _mm256_add_epi32(_mm256_madd_epi16(accu16, one16), accu);
         }
 
         for (int i = 0; i < groupla_num; i++) {
             __m256i accula = _mm256_setzero_si256();
-            const uint8_t *px = x_row + group32_num * 1024; // 32 * 32
-            const int8_t  *py = y + group32_num * 4096;     // 32 * 128
+            const uint8_t *px = x_row + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
+            const int8_t  *py = y + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             
             for (int j = 0; j < la_num; j++) {
                 // 128 index
@@ -417,9 +421,9 @@ void ggml_vec_dot_i2_i8_s_1x4_32W(int n, float * s, size_t bs, const void * vx, 
     const int8_t  *    y = (int8_t *)vy;
 
     const int nb = n / QK_I2_S;
-    const int group32_num = nb / 32;
-    const int la_num = nb % 32;
-    const int groupla_num = nb % 32 != 0 ? 1 : 0;
+    const int group16_num = nb / QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int la_num = nb % QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int groupla_num = la_num != 0 ? 1 : 0;
 
     const __m256i mask = _mm256_set1_epi8(0x03);
     const __m256i one16 = _mm256_set1_epi16(1);
@@ -433,15 +437,15 @@ void ggml_vec_dot_i2_i8_s_1x4_32W(int n, float * s, size_t bs, const void * vx, 
         const uint8_t * x_row = x + (row) * bx / 4;
         // 计算当前行的x指针偏移
         
-        for (int i = 0; i < group32_num; i++) {
-            const uint8_t * px = x_row + i * 1024 * 4;
-            __m256i accu32[4];
+        for (int i = 0; i < group16_num; i++) {
+            const uint8_t * px = x_row + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * 32 * 4);
+            __m256i accu16[4];
             for(int rb = 0; rb < 4; rb++) {
-                accu32[rb] = _mm256_setzero_si256();
+                accu16[rb] = _mm256_setzero_si256();
             }
-            const int8_t  *py = y + i * 4096; 
+            const int8_t  *py = y + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             
-            for (int j = 0; j < 32 * 4; j++) {
+            for (int j = 0; j < QK_I2_S_AVX2_ACC16_BLOCKS * 4; j++) {
                 // each 32 index
                 __m256i yq8_0 = _mm256_loadu_si256((const __m256i*)(py));
                 __m256i xq8[4];
@@ -456,23 +460,23 @@ void ggml_vec_dot_i2_i8_s_1x4_32W(int n, float * s, size_t bs, const void * vx, 
                 for (int rb = 0; rb < 4; rb++)
                 {
                     xq8[rb] = _mm256_maddubs_epi16(xq8[rb], yq8_0);
-                    accu32[rb] = _mm256_add_epi16(accu32[rb], xq8[rb]);
+                    accu16[rb] = _mm256_add_epi16(accu16[rb], xq8[rb]);
                 }
                 px += 32;
                 py += 32;
             }
             for(int rb = 0; rb < 4; rb++) {
-                accu[rb] = _mm256_add_epi32(_mm256_madd_epi16(accu32[rb], one16), accu[rb]);
+                accu[rb] = _mm256_add_epi32(_mm256_madd_epi16(accu16[rb], one16), accu[rb]);
             } 
         }
 
         for (int i = 0; i < groupla_num; i++) {
-            const int8_t  *py = y + group32_num * 4096;     // 32 * 128
+            const int8_t  *py = y + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             __m256i accula[4];
             for(int rb = 0; rb < 4; rb++) {
                 accula[rb] = _mm256_setzero_si256();
             }
-            const uint8_t * px = x_row + group32_num * 1024 * 4;
+            const uint8_t * px = x_row + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * 32 * 4);
             
             for (int j = 0; j < la_num * 4; j++) {
                 // each 32 index
@@ -515,9 +519,9 @@ void ggml_vec_dot_i2_i8_s_1xN(int n, float * s, size_t bs, const void * vx, size
     const int8_t  *    y = (int8_t *)vy;
 
     const int nb = n / QK_I2_S;
-    const int group32_num = nb / 32;
-    const int la_num = nb % 32;
-    const int groupla_num = nb % 32 != 0 ? 1 : 0;
+    const int group16_num = nb / QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int la_num = nb % QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int groupla_num = la_num != 0 ? 1 : 0;
 
     const __m256i mask = _mm256_set1_epi8(0x03);
     const __m256i one16 = _mm256_set1_epi16(1);
@@ -533,16 +537,16 @@ void ggml_vec_dot_i2_i8_s_1xN(int n, float * s, size_t bs, const void * vx, size
         }
         // 计算当前行的x指针偏移
         
-        for (int i = 0; i < group32_num; i++) {
+        for (int i = 0; i < group16_num; i++) {
             const uint8_t * px[PARALLEL_SIZE];
-            __m256i accu32[PARALLEL_SIZE];
+            __m256i accu16[PARALLEL_SIZE];
             for(int rb = 0; rb < PARALLEL_SIZE; rb++) {
-                px[rb] = x_row[rb] + i * 1024;     // 32 * 32
-                accu32[rb] = _mm256_setzero_si256();
+                px[rb] = x_row[rb] + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
+                accu16[rb] = _mm256_setzero_si256();
             }
-            const int8_t  *py = y + i * 4096;         // 32 * 128
+            const int8_t  *py = y + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             
-            for (int j = 0; j < 32; j++) {
+            for (int j = 0; j < QK_I2_S_AVX2_ACC16_BLOCKS; j++) {
                 // each 32 index
                 __m256i yq8_0 = _mm256_loadu_si256((const __m256i*)(py));
                 __m256i yq8_1 = _mm256_loadu_si256((const __m256i*)(py + 32));
@@ -566,24 +570,24 @@ void ggml_vec_dot_i2_i8_s_1xN(int n, float * s, size_t bs, const void * vx, size
                     xq8_2 = _mm256_maddubs_epi16(xq8_2, yq8_2);
                     xq8_3 = _mm256_maddubs_epi16(xq8_3, yq8_3);
 
-                    accu32[rb] = _mm256_add_epi16(accu32[rb], _mm256_add_epi16(xq8_0, xq8_1));
-                    accu32[rb] = _mm256_add_epi16(accu32[rb], _mm256_add_epi16(xq8_2, xq8_3));
+                    accu16[rb] = _mm256_add_epi16(accu16[rb], _mm256_add_epi16(xq8_0, xq8_1));
+                    accu16[rb] = _mm256_add_epi16(accu16[rb], _mm256_add_epi16(xq8_2, xq8_3));
 
                     px[rb] += 32;
                 }
                 py += 128;
             }
             for(int rb = 0; rb < PARALLEL_SIZE; rb++) {
-                accu[rb] = _mm256_add_epi32(_mm256_madd_epi16(accu32[rb], one16), accu[rb]);
+                accu[rb] = _mm256_add_epi32(_mm256_madd_epi16(accu16[rb], one16), accu[rb]);
             } 
         }
 
         for (int i = 0; i < groupla_num; i++) {
-            const int8_t  *py = y + group32_num * 4096;     // 32 * 128
+            const int8_t  *py = y + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             const uint8_t * px[PARALLEL_SIZE];
             __m256i accula[PARALLEL_SIZE];
             for(int rb = 0; rb < PARALLEL_SIZE; rb++) {
-                px[rb] = x_row[rb] + group32_num * 1024;     // 32 * 32
+                px[rb] = x_row[rb] + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
                 accula[rb] = _mm256_setzero_si256();
             }
             
@@ -794,9 +798,9 @@ void ggml_vec_dot_i2_i8_s_Nx1(int n, float * s, size_t bs, const void * vx, size
     const int8_t  *    y = (int8_t *)vy;
 
     const int nb = n / QK_I2_S;
-    const int group32_num = nb / 32;
-    const int la_num = nb % 32;
-    const int groupla_num = nb % 32 != 0 ? 1 : 0;
+    const int group16_num = nb / QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int la_num = nb % QK_I2_S_AVX2_ACC16_BLOCKS;
+    const int groupla_num = la_num != 0 ? 1 : 0;
 
     __m256i mask = _mm256_set1_epi8(0x03);
     __m256i one16 = _mm256_set1_epi16(1);
@@ -810,16 +814,16 @@ void ggml_vec_dot_i2_i8_s_Nx1(int n, float * s, size_t bs, const void * vx, size
 
         const int8_t * y_col = y + col * by;
         
-        for (int i = 0; i < group32_num; i++) {
-            const uint8_t *px = x + i * 1024;
-            const int8_t  *py = y_col + i * 4096;
-            __m256i accu32[PARALLEL_SIZE];
+        for (int i = 0; i < group16_num; i++) {
+            const uint8_t *px = x + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
+            const int8_t  *py = y_col + (size_t)i * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
+            __m256i accu16[PARALLEL_SIZE];
 
             for (int iy = 0; iy < PARALLEL_SIZE; iy++) {
-                accu32[iy] = _mm256_setzero_si256();
+                accu16[iy] = _mm256_setzero_si256();
             }
 
-            for (int j = 0; j < 32; j++) {
+            for (int j = 0; j < QK_I2_S_AVX2_ACC16_BLOCKS; j++) {
 
                 __m256i xq8   = _mm256_loadu_si256((const __m256i*)(px));
                 __m256i xq8_3 = _mm256_and_si256(xq8, mask);
@@ -829,7 +833,7 @@ void ggml_vec_dot_i2_i8_s_Nx1(int n, float * s, size_t bs, const void * vx, size
 
                 for (int iy = 0; iy < PARALLEL_SIZE; iy++)
                 {
-                    accu32[iy] = _mm256_add_epi16(accu32[iy], _mm256_add_epi16(
+                    accu16[iy] = _mm256_add_epi16(accu16[iy], _mm256_add_epi16(
                                     _mm256_add_epi16(_mm256_maddubs_epi16(xq8_0, _mm256_loadu_si256((const __m256i*)(py + 0 * 32 + iy * by))),
                                                     _mm256_maddubs_epi16(xq8_1, _mm256_loadu_si256((const __m256i*)(py + 1 * 32 + iy * by)))),
                                     _mm256_add_epi16(_mm256_maddubs_epi16(xq8_2, _mm256_loadu_si256((const __m256i*)(py + 2 * 32 + iy * by))),
@@ -841,13 +845,13 @@ void ggml_vec_dot_i2_i8_s_Nx1(int n, float * s, size_t bs, const void * vx, size
             }
 
             for (int iy = 0; iy < PARALLEL_SIZE; iy++) {
-                accu[iy] = _mm256_add_epi32(_mm256_madd_epi16(accu32[iy], one16), accu[iy]);
+                accu[iy] = _mm256_add_epi32(_mm256_madd_epi16(accu16[iy], one16), accu[iy]);
             }
         }
 
         for (int i = 0; i < groupla_num; i++) {
-            const uint8_t *px = x + group32_num * 1024;
-            const int8_t  *py = y_col + group32_num * 4096;
+            const uint8_t *px = x + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * 32);
+            const int8_t  *py = y_col + (size_t)group16_num * (QK_I2_S_AVX2_ACC16_BLOCKS * QK_I2_S);
             __m256i accula[PARALLEL_SIZE];
 
             for (int iy = 0; iy < PARALLEL_SIZE; iy++) {
