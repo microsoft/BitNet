@@ -324,13 +324,14 @@ class PerplexityTester:
             print(f"ℹ️  Keeping existing file: {model_path.name}")
     
     def run_all_tests(self, threads=16, ctx_size=512):
-        """Run perplexity tests on all datasets."""
+        """Run all tests and return whether every requested evaluation succeeded."""
+        first_result = len(self.results)
         datasets = self.find_datasets()
         
         if not datasets:
             print(f"\n❌ No datasets found in {self.data_dir}")
             print(f"   Make sure each dataset directory has a test.txt file")
-            return
+            return False
         
         # Quick mode: test all datasets but only first 4096 chars with smaller context
         if self.quick_mode:
@@ -437,6 +438,11 @@ class PerplexityTester:
         
         # Print summary
         self.print_summary(total_time)
+
+        # A failed quantization skips an entire embedding without adding result rows.
+        results = self.results[first_result:]
+        expected = len(datasets) * (len(self.embedding_types) if self.test_embeddings else 1)
+        return len(results) == expected and all(r["status"] == "success" for r in results)
     
     def save_results(self):
         """Save results to CSV file."""
@@ -584,7 +590,7 @@ def main():
             csv_output=args.csv_output
         )
         
-        tester.run_all_tests(
+        success = tester.run_all_tests(
             threads=args.threads,
             ctx_size=args.ctx_size
         )
@@ -601,7 +607,7 @@ def main():
         traceback.print_exc()
         return 1
     
-    return 0
+    return 0 if success else 1
 
 
 if __name__ == "__main__":
